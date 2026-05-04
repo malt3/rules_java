@@ -27,6 +27,7 @@ load("//java/common/rules/impl:java_binary_deploy_jar.bzl", "create_deploy_archi
 load("//java/common/rules/impl:java_binary_impl.bzl", "basic_java_binary", "binary_provider_helper")
 load("//java/common/rules/impl:java_helper.bzl", "helper")
 load("//java/private:java_info.bzl", "JavaInfo")
+load(":runfiles_group_support.bzl", "CAN_WALK_TOOLCHAINS", "JAVA_RUNTIME_TOOLCHAIN_TYPE", "JavaRunfilesExtrasInfo", "describer_attrs")
 
 def _bazel_java_binary_impl(ctx):
     return bazel_base_binary_impl(ctx, is_test_rule_class = False) + binary_provider_helper.executable_providers(ctx)
@@ -101,6 +102,11 @@ def bazel_base_binary_impl(ctx, is_test_rule_class):
     if executable:
         runtime_toolchain = semantics.find_java_runtime_toolchain(ctx)
         runfiles = runfiles.merge(ctx.runfiles(transitive_files = runtime_toolchain.files))
+        if not CAN_WALK_TOOLCHAINS or coverage_config:
+            providers["JavaRunfilesExtrasInfo"] = JavaRunfilesExtrasInfo(
+                runtime = None if CAN_WALK_TOOLCHAINS else runtime_toolchain.files,
+                coverage_runner = coverage_config.runner.transitive_runtime_jars if coverage_config else None,
+            )
 
     test_support = helper.get_test_support(ctx)
     if test_support:
@@ -376,6 +382,10 @@ logic as the Java package of source files. For example, a source file at
             executable = True,
         ),
     } if not bazel_features.rules._has_launcher_maker_toolchain else {},
+    describer_attrs(
+        Label("//java/bazel/rules:java_binary_runfiles_group_describer"),
+        [JAVA_RUNTIME_TOOLCHAIN_TYPE],
+    ),
 )
 
 def make_java_binary(executable):
